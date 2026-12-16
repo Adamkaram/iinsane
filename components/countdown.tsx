@@ -200,12 +200,6 @@ function Glyph({
         </span>
       )}
       <span className="cd-glyph-ink">i</span>
-      {!empty && !full && (
-        <>
-          <span className="cd-glyph-surface" style={{ bottom: `${filled * 100}%` }} />
-          <span className="cd-glyph-meniscus" style={{ bottom: `${filled * 100}%` }} />
-        </>
-      )}
     </span>
   )
 }
@@ -367,8 +361,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-glyph-ghost {
-          color: rgba(255, 255, 255, 0.9);
-          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.55);
+          color: rgba(214, 214, 214, 0.6);
+          -webkit-text-stroke: 1px rgba(214, 214, 214, 0.34);
         }
 
         /* the counter wheel: a window two glyphs tall, rolling one glyph per tick */
@@ -403,58 +397,40 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           font-size: 1em;
           line-height: 1;
           font-weight: 800;
-          color: rgba(255, 255, 255, 0.92);
-          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.55);
+          color: rgba(214, 214, 214, 0.62);
+          -webkit-text-stroke: 1px rgba(214, 214, 214, 0.34);
         }
 
         .cd-glyph-ink {
-          background: linear-gradient(180deg, #ff6a5e 0%, #e01b1b 45%, #7d0c0c 100%);
+          background-image:
+            radial-gradient(
+              52% 11% at 50% 50%,
+              rgba(255, 255, 255, 0.4) 0%,
+              rgba(255, 255, 255, 0) 72%
+            ),
+            radial-gradient(
+              40% 8% at 50% 50%,
+              rgba(255, 255, 255, 0.26) 0%,
+              rgba(255, 255, 255, 0) 70%
+            ),
+            linear-gradient(
+              180deg,
+              rgba(186, 186, 186, 0.94) 0%,
+              rgba(146, 146, 146, 0.92) 45%,
+              rgba(108, 108, 108, 0.9) 100%
+            );
+          background-size: 240% 16%, 200% 12%, 100% 100%;
+          background-repeat: no-repeat;
+          background-position:
+            -60% calc(var(--fill) - 0.5%),
+            160% calc(var(--fill) + 0.5%),
+            0 0;
           background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
-          filter: drop-shadow(0 0 18px rgba(224, 27, 27, 0.55));
           clip-path: inset(var(--fill) 0 0 0);
-          animation: cd-liquid 5.2s ease-in-out infinite;
+          animation: cd-water 7.4s linear infinite;
           animation-delay: var(--delay);
-        }
-
-        /* the water line: a soft bulging lens that bobs and breathes, not a bar */
-        .cd-glyph-surface {
-          position: absolute;
-          left: -14%;
-          width: 128%;
-          height: 7px;
-          border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
-          background: radial-gradient(
-            60% 100% at 50% 40%,
-            rgba(255, 214, 210, 0.95) 0%,
-            rgba(255, 96, 84, 0.85) 45%,
-            rgba(200, 20, 20, 0) 100%
-          );
-          filter: blur(0.4px);
-          box-shadow: 0 0 16px rgba(255, 70, 60, 0.75);
-          animation: cd-wave 5.2s ease-in-out infinite;
-          animation-delay: var(--delay);
-          pointer-events: none;
-        }
-
-        /* meniscus: the thin bright line where liquid meets glass */
-        .cd-glyph-meniscus {
-          position: absolute;
-          left: -6%;
-          width: 112%;
-          height: 1.5px;
-          border-radius: 50%;
-          background: linear-gradient(
-            90deg,
-            rgba(255, 255, 255, 0) 0%,
-            rgba(255, 236, 234, 0.95) 50%,
-            rgba(255, 255, 255, 0) 100%
-          );
-          opacity: 0.85;
-          animation: cd-meniscus 5.2s ease-in-out infinite;
-          animation-delay: var(--delay);
-          pointer-events: none;
         }
 
         @keyframes cd-wheel-roll {
@@ -466,64 +442,32 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           }
         }
 
-        @keyframes cd-wave {
-          0%,
-          100% {
-            transform: translateY(-0.6px) scaleX(0.94) scaleY(0.85);
-            opacity: 0.85;
-          }
-          35% {
-            transform: translateY(0.7px) scaleX(1.05) scaleY(1.1);
-            opacity: 1;
-          }
-          70% {
-            transform: translateY(-0.2px) scaleX(0.98) scaleY(0.95);
-            opacity: 0.92;
-          }
-        }
-
-        @keyframes cd-meniscus {
-          0%,
-          100% {
-            transform: translateY(-2.2px) scaleX(0.9);
-            opacity: 0.55;
-          }
-          40% {
-            transform: translateY(-2.8px) scaleX(1);
-            opacity: 0.9;
-          }
-          70% {
-            transform: translateY(-1.8px) scaleX(0.95);
-            opacity: 0.7;
-          }
-        }
-
-        @keyframes cd-liquid {
-          0%,
-          100% {
-            clip-path: inset(calc(var(--fill) + 2.6%) 0 0 0);
+        /* the water: two highlights drifting along the fill line, both clipped
+           to the glyph shape by background-clip:text, so the level rises inside
+           the letterform and never draws a line under it */
+        @keyframes cd-water {
+          0% {
+            background-position:
+              -60% calc(var(--fill) - 0.5%),
+              160% calc(var(--fill) + 0.5%),
+              0 0;
           }
           50% {
-            clip-path: inset(calc(var(--fill) - 2.6%) 0 0 0);
+            background-position:
+              60% calc(var(--fill) + 0.9%),
+              40% calc(var(--fill) - 0.9%),
+              0 0;
           }
-        }
-
-        @keyframes cd-surface {
-          0%,
           100% {
-            transform: translateY(-0.9px) scaleX(0.96);
-            opacity: 0.85;
-          }
-          50% {
-            transform: translateY(0.9px) scaleX(1.02);
-            opacity: 1;
+            background-position:
+              160% calc(var(--fill) - 0.5%),
+              -60% calc(var(--fill) + 0.5%),
+              0 0;
           }
         }
 
         @media (prefers-reduced-motion: reduce) {
           .cd-glyph-ink,
-          .cd-glyph-surface,
-          .cd-glyph-meniscus,
           .cd-wheel {
             animation: none;
           }

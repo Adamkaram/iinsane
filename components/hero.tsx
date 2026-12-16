@@ -1,5 +1,6 @@
 "use client"
 import { GL } from "./gl"
+import { GLGuard } from "./gl/guard"
 import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import ParticlesBackground from "./particles-background"
@@ -180,7 +181,9 @@ export function Hero() {
             transition={{ duration: 1.5 }}
             className="absolute inset-0 z-0"
           >
-            <GL hovering={hovering} />
+            <GLGuard>
+              <GL hovering={hovering} />
+            </GLGuard>
           </motion.div>
         )}
       </AnimatePresence>
