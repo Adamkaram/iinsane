@@ -45,8 +45,18 @@ function useNow(intervalMs = 1000) {
   return now
 }
 
-/** Fires once, on the first downward scroll, wheel or swipe. */
-function useScrollTrigger(onTrigger: () => void) {
+/**
+ * Fires once, on the first downward gesture. The hero is a single full-height
+ * screen with nothing to scroll, so on a phone there is no scroll event to
+ * listen for: the gesture itself has to drive it. Pointer events cover touch
+ * and mouse, touch events are kept for older mobile browsers, and wheel and
+ * keyboard cover the desktop. A slow drag past THRESHOLD_PX or a quick flick
+ * both count.
+ */
+const THRESHOLD_PX = 10
+const FLICK_VELOCITY = 0.25 // px per ms
+
+function useAdvanceGesture(onTrigger: () => void) {
   const fired = useRef(false)
 
   useEffect(() => {
@@ -55,30 +65,67 @@ function useScrollTrigger(onTrigger: () => void) {
       fired.current = true
       onTrigger()
     }
-    const onScroll = () => {
-      if (window.scrollY > 24) fire()
-    }
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY > 4) fire()
-    }
+
     let startY: number | null = null
-    const onTouchStart = (e: TouchEvent) => {
-      startY = e.touches[0]?.clientY ?? null
+    let startT = 0
+
+    const begin = (y: number) => {
+      if (fired.current) return
+      startY = y
+      startT = Date.now()
     }
-    const onTouchMove = (e: TouchEvent) => {
-      const y = e.touches[0]?.clientY ?? null
-      if (startY !== null && y !== null && startY - y > 18) fire()
+    const move = (y: number) => {
+      if (fired.current || startY === null) return
+      const dy = startY - y
+      const dt = Math.max(1, Date.now() - startT)
+      if (dy > THRESHOLD_PX || dy / dt > FLICK_VELOCITY) fire()
+    }
+    const end = () => {
+      startY = null
     }
 
-    window.addEventListener("scroll", onScroll, { passive: true })
+    // pointer events: touch, pen and mouse in one path
+    const onPointerDown = (e: PointerEvent) => begin(e.clientY)
+    const onPointerMove = (e: PointerEvent) => move(e.clientY)
+    const onPointerUp = () => end()
+
+    // touch events: some mobile browsers still do not emit pointermove reliably
+    const onTouchStart = (e: TouchEvent) => begin(e.touches[0]?.clientY ?? 0)
+    const onTouchMove = (e: TouchEvent) => move(e.touches[0]?.clientY ?? 0)
+    const onTouchEnd = () => end()
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY > 2) fire()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (["ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) fire()
+    }
+    const onScroll = () => {
+      if (window.scrollY > 8) fire()
+    }
+
+    // window, so a swipe anywhere on the screen counts, not only on the text
+    const target: Window = window
+    target.addEventListener("pointerdown", onPointerDown as EventListener, { passive: true })
+    target.addEventListener("pointermove", onPointerMove as EventListener, { passive: true })
+    target.addEventListener("pointerup", onPointerUp as EventListener, { passive: true })
+    target.addEventListener("touchstart", onTouchStart as EventListener, { passive: true })
+    target.addEventListener("touchmove", onTouchMove as EventListener, { passive: true })
+    target.addEventListener("touchend", onTouchEnd as EventListener, { passive: true })
     window.addEventListener("wheel", onWheel, { passive: true })
-    window.addEventListener("touchstart", onTouchStart, { passive: true })
-    window.addEventListener("touchmove", onTouchMove, { passive: true })
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("scroll", onScroll, { passive: true })
+
     return () => {
-      window.removeEventListener("scroll", onScroll)
+      target.removeEventListener("pointerdown", onPointerDown as EventListener)
+      target.removeEventListener("pointermove", onPointerMove as EventListener)
+      target.removeEventListener("pointerup", onPointerUp as EventListener)
+      target.removeEventListener("touchstart", onTouchStart as EventListener)
+      target.removeEventListener("touchmove", onTouchMove as EventListener)
+      target.removeEventListener("touchend", onTouchEnd as EventListener)
       window.removeEventListener("wheel", onWheel)
-      window.removeEventListener("touchstart", onTouchStart)
-      window.removeEventListener("touchmove", onTouchMove)
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("scroll", onScroll)
     }
   }, [onTrigger])
 }
@@ -156,7 +203,7 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
   const now = useNow(1000)
   const [phase, setPhase] = useState<"word" | "scramble" | "countdown">("word")
 
-  useScrollTrigger(() => setPhase((p) => (p === "word" ? "scramble" : p)))
+  useAdvanceGesture(() => setPhase((p) => (p === "word" ? "scramble" : p)))
 
   const scrambled = useScramble(COUNTDOWN, phase === "scramble")
 
