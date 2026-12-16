@@ -3,6 +3,7 @@ import { GL } from "./gl"
 import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import ParticlesBackground from "./particles-background"
+import { Countdown } from "./countdown"
 
 export function Hero() {
   const [hovering, setHovering] = useState(false)
@@ -203,17 +204,7 @@ export function Hero() {
               filter: "brightness(1.1) contrast(1.1)"
             }}
           >
-            <motion.h1
-              className={`text-5xl sm:text-6xl md:text-7xl lg:text-8xl text-center ${startVisuals ? 'gradient-text glitch' : ''}`}
-              data-text="stay human"
-              style={{
-                fontFamily: "Ather, serif",
-                color: startVisuals ? undefined : "#666",
-                filter: startVisuals ? undefined : "none"
-              }}
-            >
-              stay human
-            </motion.h1>
+            <Countdown />
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: startVisuals ? "60%" : 0 }}
