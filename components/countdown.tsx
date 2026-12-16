@@ -129,7 +129,8 @@ export function Countdown() {
         )}
       </AnimatePresence>
 
-      <style jsx>{`
+      {/* global: the glyph markup lives in a child component, so scoped styles would not reach it */}
+      <style jsx global>{`
         .cd {
           display: flex;
           align-items: center;
