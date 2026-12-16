@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 /*
  * Hero line: «stay human» first, then a scramble into the countdown «ii : ii : ii».
@@ -9,13 +9,21 @@ import { useEffect, useMemo, useRef, useState } from "react"
  *  - word:      the original heading, exactly as it was before this change.
  *  - scramble:  every letter churns through junk glyphs and resolves, left to
  *               right, into the countdown line.
- *  - countdown: three colon-separated pairs of i glyphs. Each glyph is a glass:
- *               filled from the bottom with royal green, with a moving surface.
- *               Empty glyphs idle up and down like a rolling counter.
+ *  - countdown: three colon-separated pairs of i glyphs.
  *
- * The transition fires on the first downward scroll (or wheel / swipe, since the
- * hero itself does not scroll). MODE switches the countdown between the glyph
- * line and digits-then-glyphs.
+ * The pairs are an odometer, each on its own cadence:
+ *   left   -> hours     rolls only when the hour changes
+ *   middle -> minutes   rolls only when the minute changes
+ *   right  -> seconds   rolls every second
+ * Only the pair whose unit changed moves; the other two stay perfectly still.
+ * A pair rolls vertically like a counter wheel, in stepped frames, not a blur.
+ *
+ * The royal green fill is a separate layer: it creeps up each glyph over the
+ * four months to the deadline, with a moving water surface on the glyph that is
+ * part filled. Filled glyphs do not roll.
+ *
+ * The transition is driven by the gesture itself, not by page scroll: the hero
+ * is one full-height screen, so a phone has nothing to scroll.
  */
 
 const DAY = 24 * 60 * 60 * 1000
@@ -32,10 +40,13 @@ const SCRAMBLE_CHARS = "i:ii01stayhuman"
 
 const MODE: "glyphs" | "digits-then-glyphs" = "glyphs"
 
+const THRESHOLD_PX = 10
+const FLICK_VELOCITY = 0.25 // px per ms
+
 const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n))
 const pad = (n: number) => String(n).padStart(2, "0")
 
-function useNow(intervalMs = 1000) {
+function useNow(intervalMs = 250) {
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
     setNow(Date.now())
@@ -46,16 +57,10 @@ function useNow(intervalMs = 1000) {
 }
 
 /**
- * Fires once, on the first downward gesture. The hero is a single full-height
- * screen with nothing to scroll, so on a phone there is no scroll event to
- * listen for: the gesture itself has to drive it. Pointer events cover touch
- * and mouse, touch events are kept for older mobile browsers, and wheel and
- * keyboard cover the desktop. A slow drag past THRESHOLD_PX or a quick flick
- * both count.
+ * Fires once, on the first downward gesture. Pointer and touch events are
+ * listened for on window, so a swipe anywhere on the screen counts; wheel and
+ * keyboard cover the desktop, and a real page scroll is a fallback.
  */
-const THRESHOLD_PX = 10
-const FLICK_VELOCITY = 0.25 // px per ms
-
 function useAdvanceGesture(onTrigger: () => void) {
   const fired = useRef(false)
 
@@ -84,16 +89,10 @@ function useAdvanceGesture(onTrigger: () => void) {
       startY = null
     }
 
-    // pointer events: touch, pen and mouse in one path
     const onPointerDown = (e: PointerEvent) => begin(e.clientY)
     const onPointerMove = (e: PointerEvent) => move(e.clientY)
-    const onPointerUp = () => end()
-
-    // touch events: some mobile browsers still do not emit pointermove reliably
     const onTouchStart = (e: TouchEvent) => begin(e.touches[0]?.clientY ?? 0)
     const onTouchMove = (e: TouchEvent) => move(e.touches[0]?.clientY ?? 0)
-    const onTouchEnd = () => end()
-
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY > 2) fire()
     }
@@ -104,25 +103,23 @@ function useAdvanceGesture(onTrigger: () => void) {
       if (window.scrollY > 8) fire()
     }
 
-    // window, so a swipe anywhere on the screen counts, not only on the text
-    const target: Window = window
-    target.addEventListener("pointerdown", onPointerDown as EventListener, { passive: true })
-    target.addEventListener("pointermove", onPointerMove as EventListener, { passive: true })
-    target.addEventListener("pointerup", onPointerUp as EventListener, { passive: true })
-    target.addEventListener("touchstart", onTouchStart as EventListener, { passive: true })
-    target.addEventListener("touchmove", onTouchMove as EventListener, { passive: true })
-    target.addEventListener("touchend", onTouchEnd as EventListener, { passive: true })
+    window.addEventListener("pointerdown", onPointerDown, { passive: true })
+    window.addEventListener("pointermove", onPointerMove, { passive: true })
+    window.addEventListener("pointerup", end, { passive: true })
+    window.addEventListener("touchstart", onTouchStart, { passive: true })
+    window.addEventListener("touchmove", onTouchMove, { passive: true })
+    window.addEventListener("touchend", end, { passive: true })
     window.addEventListener("wheel", onWheel, { passive: true })
     window.addEventListener("keydown", onKey)
     window.addEventListener("scroll", onScroll, { passive: true })
 
     return () => {
-      target.removeEventListener("pointerdown", onPointerDown as EventListener)
-      target.removeEventListener("pointermove", onPointerMove as EventListener)
-      target.removeEventListener("pointerup", onPointerUp as EventListener)
-      target.removeEventListener("touchstart", onTouchStart as EventListener)
-      target.removeEventListener("touchmove", onTouchMove as EventListener)
-      target.removeEventListener("touchend", onTouchEnd as EventListener)
+      window.removeEventListener("pointerdown", onPointerDown)
+      window.removeEventListener("pointermove", onPointerMove)
+      window.removeEventListener("pointerup", end)
+      window.removeEventListener("touchstart", onTouchStart)
+      window.removeEventListener("touchmove", onTouchMove)
+      window.removeEventListener("touchend", end)
       window.removeEventListener("wheel", onWheel)
       window.removeEventListener("keydown", onKey)
       window.removeEventListener("scroll", onScroll)
@@ -150,11 +147,8 @@ function useScramble(target: string, running: boolean, duration = 1100) {
           next += " "
           continue
         }
-        if (i < resolved || progress >= 1) {
-          next += ch
-        } else {
-          next += SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
-        }
+        if (i < resolved || progress >= 1) next += ch
+        else next += SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
       }
       setText(next)
       if (progress < 1) raf = window.requestAnimationFrame(tick)
@@ -170,9 +164,11 @@ function useScramble(target: string, running: boolean, duration = 1100) {
 
 function Glyph({
   fill,
+  tick,
   index,
 }: {
   fill: number
+  tick: number
   index: number
 }) {
   const filled = clamp(fill)
@@ -190,7 +186,17 @@ function Glyph({
       }
       aria-hidden="true"
     >
-      <span className="cd-glyph-ghost">i</span>
+      {empty ? (
+        // an empty glyph is a counter wheel: it re-mounts on its unit's tick,
+        // which restarts the roll, and it is clipped by the glyph box
+        <span key={tick} className="cd-glyph-ghost cd-glyph-ghost--roll" data-tick={tick}>
+          i
+        </span>
+      ) : (
+        <span className="cd-glyph-ghost" data-tick={tick}>
+          i
+        </span>
+      )}
       <span className="cd-glyph-ink">i</span>
       {!empty && !full && (
         <span className="cd-glyph-surface" style={{ bottom: `${filled * 100}%` }} />
@@ -200,8 +206,15 @@ function Glyph({
 }
 
 export function Countdown({ word }: { word?: React.ReactNode }) {
-  const now = useNow(1000)
+  const now = useNow(250)
   const [phase, setPhase] = useState<"word" | "scramble" | "countdown">("word")
+
+  // deep link for screenshots and QA: #countdown starts on the counter
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#countdown") {
+      setPhase("countdown")
+    }
+  }, [])
 
   useAdvanceGesture(() => setPhase((p) => (p === "word" ? "scramble" : p)))
 
@@ -215,21 +228,23 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
 
   const current = now ?? START
   const remaining = Math.max(0, DEADLINE - current)
+
   const months = Math.floor(remaining / MONTH)
   const days = Math.floor((remaining % MONTH) / DAY)
   const hours = Math.floor((remaining % DAY) / HOUR)
+  const minutes = Math.floor((remaining / 60000) % 60)
+  const seconds = Math.floor((remaining / 1000) % 60)
 
   const progress = clamp((current - START) / (DEADLINE - START))
   const filled = 1 + progress * (GLYPHS - 1)
   const fillFor = (index: number) => clamp(filled - index)
 
-  const label = useMemo(
-    () => `${months} months, ${days} days, ${hours} hours remaining`,
-    [months, days, hours],
-  )
-
   return (
-    <div className="cd" role="timer" aria-label={label}>
+    <div
+      className="cd"
+      role="timer"
+      aria-label={`${months} months, ${days} days, ${hours} hours remaining`}
+    >
       {phase === "word" && (word ?? <h1 className="cd-word">{WORD}</h1>)}
 
       {phase === "scramble" && (
@@ -250,19 +265,19 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
             </>
           ) : (
             <>
-              <span className="cd-pair">
-                <Glyph fill={fillFor(0)} index={0} />
-                <Glyph fill={fillFor(1)} index={1} />
+              <span className="cd-pair" data-unit="hours">
+                <Glyph fill={fillFor(0)} tick={hours} index={0} />
+                <Glyph fill={fillFor(1)} tick={hours} index={1} />
               </span>
               <span className="cd-sep">:</span>
-              <span className="cd-pair">
-                <Glyph fill={fillFor(2)} index={2} />
-                <Glyph fill={fillFor(3)} index={3} />
+              <span className="cd-pair" data-unit="minutes">
+                <Glyph fill={fillFor(2)} tick={minutes} index={2} />
+                <Glyph fill={fillFor(3)} tick={minutes} index={3} />
               </span>
               <span className="cd-sep">:</span>
-              <span className="cd-pair">
-                <Glyph fill={fillFor(4)} index={4} />
-                <Glyph fill={fillFor(5)} index={5} />
+              <span className="cd-pair" data-unit="seconds">
+                <Glyph fill={fillFor(4)} tick={seconds} index={4} />
+                <Glyph fill={fillFor(5)} tick={seconds} index={5} />
               </span>
             </>
           )}
@@ -322,6 +337,7 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           display: inline-block;
           width: 0.3em;
           height: 1em;
+          overflow: hidden;
           font-family: "Helvetica Neue", Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
           font-weight: 800;
         }
@@ -339,14 +355,13 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-glyph-ghost {
-          color: rgba(255, 255, 255, 0.14);
+          color: rgba(255, 255, 255, 0.16);
           -webkit-text-stroke: 1px rgba(255, 255, 255, 0.3);
         }
 
-        /* empty glyphs idle up and down, like a counter that is still rolling */
-        .cd-glyph--empty .cd-glyph-ghost {
-          animation: cd-odometer 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-          animation-delay: var(--delay);
+        /* the counter wheel: one mechanical step per unit change, in 4 frames */
+        .cd-glyph-ghost--roll {
+          animation: cd-roll 420ms steps(4, end) both;
         }
 
         .cd-glyph-ink {
@@ -360,7 +375,6 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           animation-delay: var(--delay);
         }
 
-        /* the water surface: a bright line riding the fill level */
         .cd-glyph-surface {
           position: absolute;
           left: -8%;
@@ -377,6 +391,15 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           animation: cd-surface 3.8s ease-in-out infinite;
           animation-delay: var(--delay);
           pointer-events: none;
+        }
+
+        @keyframes cd-roll {
+          0% {
+            transform: translateY(105%);
+          }
+          100% {
+            transform: translateY(0);
+          }
         }
 
         @keyframes cd-liquid {
@@ -401,31 +424,17 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           }
         }
 
-        @keyframes cd-odometer {
-          0%,
-          100% {
-            transform: translateY(0);
-            opacity: 0.55;
-          }
-          50% {
-            transform: translateY(-0.06em);
-            opacity: 0.95;
-          }
-        }
-
         @media (prefers-reduced-motion: reduce) {
           .cd-glyph-ink,
           .cd-glyph-surface,
-          .cd-glyph--empty .cd-glyph-ghost {
+          .cd-glyph-ghost--roll {
             animation: none;
           }
         }
 
         @media (max-width: 640px) {
           .cd-word,
-          .cd-scramble {
-            font-size: clamp(2.5rem, 13vw, 4rem);
-          }
+          .cd-scramble,
           .cd-letters {
             font-size: clamp(2.5rem, 13vw, 4rem);
           }
