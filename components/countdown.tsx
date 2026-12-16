@@ -188,10 +188,11 @@ function Glyph({
       aria-hidden="true"
     >
       {empty ? (
-        // an empty glyph is a counter wheel: it re-mounts on its unit's tick,
-        // which restarts the roll, and it is clipped by the glyph box
-        <span key={tick} className="cd-glyph-ghost cd-glyph-ghost--roll" data-tick={tick}>
-          i
+        // a counter wheel: two glyphs stacked in a window, one leaving upward
+        // while the next arrives from below, on a smooth continuous curve
+        <span key={tick} className="cd-wheel" data-tick={tick}>
+          <span className="cd-wheel-cell">i</span>
+          <span className="cd-wheel-cell">i</span>
         </span>
       ) : (
         <span className="cd-glyph-ghost" data-tick={tick}>
@@ -200,7 +201,10 @@ function Glyph({
       )}
       <span className="cd-glyph-ink">i</span>
       {!empty && !full && (
-        <span className="cd-glyph-surface" style={{ bottom: `${filled * 100}%` }} />
+        <>
+          <span className="cd-glyph-surface" style={{ bottom: `${filled * 100}%` }} />
+          <span className="cd-glyph-meniscus" style={{ bottom: `${filled * 100}%` }} />
+        </>
       )}
     </span>
   )
@@ -367,9 +371,40 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           -webkit-text-stroke: 1px rgba(255, 255, 255, 0.55);
         }
 
-        /* the counter wheel: one mechanical step per unit change, in 4 frames */
-        .cd-glyph-ghost--roll {
-          animation: cd-roll 420ms steps(4, end) both;
+        /* the counter wheel: a window two glyphs tall, rolling one glyph per tick */
+        .cd-wheel {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          animation: cd-wheel-roll 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          -webkit-mask-image: linear-gradient(
+            to bottom,
+            transparent 0%,
+            #000 18%,
+            #000 82%,
+            transparent 100%
+          );
+          mask-image: linear-gradient(
+            to bottom,
+            transparent 0%,
+            #000 18%,
+            #000 82%,
+            transparent 100%
+          );
+        }
+
+        .cd-wheel-cell {
+          height: 1em;
+          flex: 0 0 1em;
+          display: flex;
+          align-items: flex-end;
+          justify-content: center;
+          font-size: 1em;
+          line-height: 1;
+          font-weight: 800;
+          color: rgba(255, 255, 255, 0.92);
+          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.55);
         }
 
         .cd-glyph-ink {
@@ -379,44 +414,97 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           -webkit-text-fill-color: transparent;
           filter: drop-shadow(0 0 18px rgba(224, 27, 27, 0.55));
           clip-path: inset(var(--fill) 0 0 0);
-          animation: cd-liquid 3.8s ease-in-out infinite;
+          animation: cd-liquid 5.2s ease-in-out infinite;
           animation-delay: var(--delay);
         }
 
+        /* the water line: a soft bulging lens that bobs and breathes, not a bar */
         .cd-glyph-surface {
           position: absolute;
-          left: -8%;
-          width: 116%;
-          height: 2px;
-          border-radius: 2px;
-          background: linear-gradient(
-            90deg,
-            rgba(255, 106, 94, 0),
-            rgba(255, 190, 185, 0.95),
-            rgba(255, 106, 94, 0)
+          left: -14%;
+          width: 128%;
+          height: 7px;
+          border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
+          background: radial-gradient(
+            60% 100% at 50% 40%,
+            rgba(255, 214, 210, 0.95) 0%,
+            rgba(255, 96, 84, 0.85) 45%,
+            rgba(200, 20, 20, 0) 100%
           );
-          box-shadow: 0 0 14px rgba(255, 90, 80, 0.9);
-          animation: cd-surface 3.8s ease-in-out infinite;
+          filter: blur(0.4px);
+          box-shadow: 0 0 16px rgba(255, 70, 60, 0.75);
+          animation: cd-wave 5.2s ease-in-out infinite;
           animation-delay: var(--delay);
           pointer-events: none;
         }
 
-        @keyframes cd-roll {
+        /* meniscus: the thin bright line where liquid meets glass */
+        .cd-glyph-meniscus {
+          position: absolute;
+          left: -6%;
+          width: 112%;
+          height: 1.5px;
+          border-radius: 50%;
+          background: linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 236, 234, 0.95) 50%,
+            rgba(255, 255, 255, 0) 100%
+          );
+          opacity: 0.85;
+          animation: cd-meniscus 5.2s ease-in-out infinite;
+          animation-delay: var(--delay);
+          pointer-events: none;
+        }
+
+        @keyframes cd-wheel-roll {
           0% {
-            transform: translateY(105%);
+            transform: translateY(0);
           }
           100% {
-            transform: translateY(0);
+            transform: translateY(-1em);
+          }
+        }
+
+        @keyframes cd-wave {
+          0%,
+          100% {
+            transform: translateY(-0.6px) scaleX(0.94) scaleY(0.85);
+            opacity: 0.85;
+          }
+          35% {
+            transform: translateY(0.7px) scaleX(1.05) scaleY(1.1);
+            opacity: 1;
+          }
+          70% {
+            transform: translateY(-0.2px) scaleX(0.98) scaleY(0.95);
+            opacity: 0.92;
+          }
+        }
+
+        @keyframes cd-meniscus {
+          0%,
+          100% {
+            transform: translateY(-2.2px) scaleX(0.9);
+            opacity: 0.55;
+          }
+          40% {
+            transform: translateY(-2.8px) scaleX(1);
+            opacity: 0.9;
+          }
+          70% {
+            transform: translateY(-1.8px) scaleX(0.95);
+            opacity: 0.7;
           }
         }
 
         @keyframes cd-liquid {
           0%,
           100% {
-            clip-path: inset(calc(var(--fill) + 1.8%) 0 0 0);
+            clip-path: inset(calc(var(--fill) + 2.6%) 0 0 0);
           }
           50% {
-            clip-path: inset(calc(var(--fill) - 1.8%) 0 0 0);
+            clip-path: inset(calc(var(--fill) - 2.6%) 0 0 0);
           }
         }
 
@@ -435,7 +523,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         @media (prefers-reduced-motion: reduce) {
           .cd-glyph-ink,
           .cd-glyph-surface,
-          .cd-glyph-ghost--roll {
+          .cd-glyph-meniscus,
+          .cd-wheel {
             animation: none;
           }
         }
