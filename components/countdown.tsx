@@ -40,6 +40,7 @@ const SCRAMBLE_CHARS = "i:ii01stayhuman"
 
 const MODE: "glyphs" | "digits-then-glyphs" = "glyphs"
 
+const AUTO_ADVANCE_MS = 1800
 const THRESHOLD_PX = 10
 const FLICK_VELOCITY = 0.25 // px per ms
 
@@ -216,6 +217,13 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
     }
   }, [])
 
+  // the counter runs on its own: no scroll, no touch, nothing to discover
+  useEffect(() => {
+    const id = window.setTimeout(() => setPhase((p) => (p === "word" ? "scramble" : p)), AUTO_ADVANCE_MS)
+    return () => window.clearTimeout(id)
+  }, [])
+
+  // a tap, swipe or key press just gets there sooner
   useAdvanceGesture(() => setPhase((p) => (p === "word" ? "scramble" : p)))
 
   const scrambled = useScramble(COUNTDOWN, phase === "scramble")
@@ -308,8 +316,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-scramble {
-          color: #9ef7c4;
-          text-shadow: 0 0 24px rgba(31, 191, 107, 0.45);
+          color: #ffd6d2;
+          text-shadow: 0 0 24px rgba(224, 27, 27, 0.5);
         }
 
         .cd-letters {
@@ -355,8 +363,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-glyph-ghost {
-          color: rgba(255, 255, 255, 0.16);
-          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.3);
+          color: rgba(255, 255, 255, 0.9);
+          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.55);
         }
 
         /* the counter wheel: one mechanical step per unit change, in 4 frames */
@@ -365,11 +373,11 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-glyph-ink {
-          background: linear-gradient(180deg, #34d97f 0%, #17a34a 45%, #0b5c2f 100%);
+          background: linear-gradient(180deg, #ff6a5e 0%, #e01b1b 45%, #7d0c0c 100%);
           background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
-          filter: drop-shadow(0 0 16px rgba(31, 191, 107, 0.45));
+          filter: drop-shadow(0 0 18px rgba(224, 27, 27, 0.55));
           clip-path: inset(var(--fill) 0 0 0);
           animation: cd-liquid 3.8s ease-in-out infinite;
           animation-delay: var(--delay);
@@ -383,11 +391,11 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           border-radius: 2px;
           background: linear-gradient(
             90deg,
-            rgba(52, 217, 127, 0),
-            rgba(120, 255, 190, 0.95),
-            rgba(52, 217, 127, 0)
+            rgba(255, 106, 94, 0),
+            rgba(255, 190, 185, 0.95),
+            rgba(255, 106, 94, 0)
           );
-          box-shadow: 0 0 14px rgba(52, 217, 127, 0.85);
+          box-shadow: 0 0 14px rgba(255, 90, 80, 0.9);
           animation: cd-surface 3.8s ease-in-out infinite;
           animation-delay: var(--delay);
           pointer-events: none;
