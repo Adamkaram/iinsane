@@ -361,8 +361,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-glyph-ghost {
-          color: rgba(214, 214, 214, 0.6);
-          -webkit-text-stroke: 1px rgba(214, 214, 214, 0.34);
+          color: transparent;
+          -webkit-text-stroke: 1.6px rgba(210, 210, 210, 0.5);
         }
 
         /* the counter wheel: a window two glyphs tall, rolling one glyph per tick */
@@ -397,40 +397,41 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           font-size: 1em;
           line-height: 1;
           font-weight: 800;
-          color: rgba(214, 214, 214, 0.62);
-          -webkit-text-stroke: 1px rgba(214, 214, 214, 0.34);
+          color: transparent;
+          -webkit-text-stroke: 1.6px rgba(210, 210, 210, 0.5);
         }
 
         .cd-glyph-ink {
-          background-image:
-            radial-gradient(
-              52% 11% at 50% 50%,
-              rgba(255, 255, 255, 0.4) 0%,
-              rgba(255, 255, 255, 0) 72%
-            ),
-            radial-gradient(
-              40% 8% at 50% 50%,
-              rgba(255, 255, 255, 0.26) 0%,
-              rgba(255, 255, 255, 0) 70%
-            ),
-            linear-gradient(
-              180deg,
-              rgba(186, 186, 186, 0.94) 0%,
-              rgba(146, 146, 146, 0.92) 45%,
-              rgba(108, 108, 108, 0.9) 100%
-            );
-          background-size: 240% 16%, 200% 12%, 100% 100%;
-          background-repeat: no-repeat;
-          background-position:
-            -60% calc(var(--fill) - 0.5%),
-            160% calc(var(--fill) + 0.5%),
-            0 0;
+          /* water, taken from zahw's slideWave: one repeating SVG wave drawn at
+             200% and slid by exactly one period, twice, over the same body.
+             background-clip:text keeps all of it inside the letterform. */
+          background-color: rgba(138, 138, 138, 0.92);
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='12' viewBox='0 0 44 12'%3E%3Cpath d='M0 6 Q11 2 22 6 Q33 10 44 6 L44 12 L0 12 Z' fill='%23d2d2d2'/%3E%3C/svg%3E"),
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='12' viewBox='0 0 44 12'%3E%3Cpath d='M0 6 Q11 4 22 6 Q33 8 44 6 L44 12 L0 12 Z' fill='%23b4b4b4' fill-opacity='0.4'/%3E%3C/svg%3E");
+          background-repeat: repeat-x, repeat-x;
+          background-size: 44px 12px, 44px 12px;
+          background-position-x: 0px, -22px;
+          background-position-y: calc(var(--fill) - 7px), calc(var(--fill) - 9px);
           background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           clip-path: inset(var(--fill) 0 0 0);
-          animation: cd-water 7.4s linear infinite;
-          animation-delay: var(--delay);
+          transform-origin: 50% 100%;
+          /* the fill inflates from the bottom exactly like the active pill in
+             zahw's LineInflateTabs: 0.08 -> 1, 0.26s, 0.14s delay, [0.22,1,0.36,1];
+             the slow level rise and the wave keep running underneath it */
+          animation: cd-inflate 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both,
+            cd-wave-slide 2.1s linear infinite, cd-wave-bob 4.8s ease-in-out infinite;
+          animation-delay: 0.14s, var(--delay), var(--delay);
+        }
+
+        @keyframes cd-inflate {
+          from {
+            transform: scaleY(0.08);
+          }
+          to {
+            transform: scaleY(1);
+          }
         }
 
         @keyframes cd-wheel-roll {
@@ -445,24 +446,31 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         /* the water: two highlights drifting along the fill line, both clipped
            to the glyph shape by background-clip:text, so the level rises inside
            the letterform and never draws a line under it */
-        @keyframes cd-water {
+        /* slideWave, from zahw: a wave drawn twice as wide, slid by exactly one
+           period so the loop has no seam. Two layers, the pale one behind. */
+        @keyframes cd-wave-slide {
           0% {
-            background-position:
-              -60% calc(var(--fill) - 0.5%),
-              160% calc(var(--fill) + 0.5%),
-              0 0;
-          }
-          50% {
-            background-position:
-              60% calc(var(--fill) + 0.9%),
-              40% calc(var(--fill) - 0.9%),
-              0 0;
+            background-position-x: 0px, -22px;
           }
           100% {
-            background-position:
-              160% calc(var(--fill) - 0.5%),
-              -60% calc(var(--fill) + 0.5%),
-              0 0;
+            background-position-x: -44px, -66px;
+          }
+        }
+
+        /* waveSlosh, from zahw: the whole body rocks instead of drifting, so the
+           surface reads as water shaken in a glass. Here it moves the waterline
+           itself, since the wave is clipped to the letterform. */
+        @keyframes cd-wave-bob {
+          0%,
+          50%,
+          100% {
+            background-position-y: calc(var(--fill) - 7px), calc(var(--fill) - 9px);
+          }
+          20% {
+            background-position-y: calc(var(--fill) - 8.8px), calc(var(--fill) - 10.8px);
+          }
+          80% {
+            background-position-y: calc(var(--fill) - 5.2px), calc(var(--fill) - 7.2px);
           }
         }
 
