@@ -4,12 +4,12 @@ import { GLGuard } from "./gl/guard"
 import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import ParticlesBackground from "./particles-background"
-import { Countdown } from "./countdown"
+import { Countdown, HOLD_MS } from "./countdown"
 
 export function Hero() {
   const [hovering, setHovering] = useState(false)
   const [isReady, setIsReady] = useState(false) // New state: Is the user ready/permission granted?
-  const [phase, setPhase] = useState<"word" | "scramble" | "countdown">("word")
+  const [phase, setPhase] = useState<"word" | "descend" | "scramble" | "countdown">("word")
   const [startVisuals, setStartVisuals] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
 
@@ -40,7 +40,7 @@ export function Hero() {
     // Delay visuals by exactly 5.758 seconds AFTER ready
     const timer = setTimeout(() => {
       setStartVisuals(true)
-    }, 5758)
+    }, HOLD_MS)
 
     return () => clearTimeout(timer)
   }, [isReady])
@@ -194,12 +194,9 @@ export function Hero() {
         {isReady && (
           <motion.div
             initial={false}
-            animate={
-              phase === "word"
-                ? { y: "-45vh", scale: 1.5 }
-                : { y: "0vh", scale: 1 }
-            }
-            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            animate={{ y: startVisuals ? "0vh" : "-45vh", scale: startVisuals ? 1 : 1.5 }}
+            transition={{ duration: 2, ease: [0.16, 1, 0.3, 1] }}
+            data-phase={phase}
             className="text-container pointer-events-auto flex flex-col items-center"
             style={{
               filter: "brightness(1.1) contrast(1.1)"
@@ -207,6 +204,8 @@ export function Hero() {
           >
             <Countdown
               onPhase={setPhase}
+              descentStarted={startVisuals}
+              onAdvance={() => setStartVisuals(true)}
               word={
                 <motion.h1
                   className={`text-5xl sm:text-6xl md:text-7xl lg:text-8xl text-center ${startVisuals ? 'gradient-text glitch' : ''}`}

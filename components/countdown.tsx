@@ -41,7 +41,13 @@ const SCRAMBLE_CHARS = "i:ii01stayhuman"
 
 const MODE: "glyphs" | "digits-then-glyphs" = "glyphs"
 
-const AUTO_ADVANCE_MS = 1800
+// the original hero held «stay human» for 5.758s after the intro was ready and
+// then slid it down over 2s. the count keeps that order exactly: the word holds,
+// the descent finishes, and only then does the shuffle start, so the word is
+// never churning while it is still travelling.
+export const HOLD_MS = 5758
+const DESCENT_MS = 2000
+const SCRAMBLE_MS = 1250
 const THRESHOLD_PX = 10
 const FLICK_VELOCITY = 0.25 // px per ms
 
@@ -205,15 +211,23 @@ function Glyph({
   )
 }
 
+type Phase = "word" | "descend" | "scramble" | "countdown"
+
 export function Countdown({
   word,
   onPhase,
+  descentStarted,
+  onAdvance,
 }: {
   word?: React.ReactNode
-  onPhase?: (phase: "word" | "scramble" | "countdown") => void
+  onPhase?: (phase: Phase) => void
+  /** true once the hero has begun sliding the word down; the count follows it */
+  descentStarted?: boolean
+  /** a tap, swipe or key press starts the descent early */
+  onAdvance?: () => void
 }) {
   const now = useNow(250)
-  const [phase, setPhase] = useState<"word" | "scramble" | "countdown">("word")
+  const [phase, setPhase] = useState<Phase>("word")
 
   // deep link for screenshots and QA: #countdown starts on the counter
   useEffect(() => {
@@ -222,14 +236,15 @@ export function Countdown({
     }
   }, [])
 
-  // the counter runs on its own: no scroll, no touch, nothing to discover
+  // the descent is the hero's: it starts the slide at HOLD_MS, and the count
+  // only moves on when that slide is actually under way
   useEffect(() => {
-    const id = window.setTimeout(() => setPhase((p) => (p === "word" ? "scramble" : p)), AUTO_ADVANCE_MS)
-    return () => window.clearTimeout(id)
-  }, [])
+    if (!descentStarted) return
+    setPhase((p) => (p === "word" ? "descend" : p))
+  }, [descentStarted])
 
   // a tap, swipe or key press just gets there sooner
-  useAdvanceGesture(() => setPhase((p) => (p === "word" ? "scramble" : p)))
+  useAdvanceGesture(() => onAdvance?.())
 
   const scrambled = useScramble(COUNTDOWN, phase === "scramble")
 
@@ -237,10 +252,17 @@ export function Countdown({
     onPhase?.(phase)
   }, [phase, onPhase])
 
+  // the shuffle waits for the descent to land, then hands over to the counter
   useEffect(() => {
-    if (phase !== "scramble") return
-    const id = window.setTimeout(() => setPhase("countdown"), 1250)
-    return () => window.clearTimeout(id)
+    if (phase === "descend") {
+      const id = window.setTimeout(() => setPhase("scramble"), DESCENT_MS)
+      return () => window.clearTimeout(id)
+    }
+    if (phase === "scramble") {
+      const id = window.setTimeout(() => setPhase("countdown"), SCRAMBLE_MS)
+      return () => window.clearTimeout(id)
+    }
+    return
   }, [phase])
 
   const current = now ?? START
@@ -252,10 +274,33 @@ export function Countdown({
   const minutes = Math.floor((remaining / 60000) % 60)
   const seconds = Math.floor((remaining / 1000) % 60)
 
-  const progress = clamp((current - START) / (DEADLINE - START))
-  // start a little above zero so the first glyph already shows a water level
-  const START_FILL = 0.35
-  const filled = START_FILL + progress * (GLYPHS - START_FILL)
+  // the water rises inside the glyph: a visible climb as the counter starts,
+  // then a slow slosh that keeps the surface alive, on top of the creep that
+  // carries the level into the following glyphs over the months
+  const START_FILL = 0.06
+  const RISE_TO = 0.62
+  const RISE_MS = 2200
+  const [level, setLevel] = useState(START_FILL)
+  const mounted = useRef(Date.now())
+
+  useEffect(() => {
+    if (phase !== "countdown") return
+    const started = performance.now()
+    let raf = 0
+    const tick = () => {
+      const elapsed = performance.now() - started
+      const rise = clamp(elapsed / RISE_MS)
+      const eased = 1 - Math.pow(1 - rise, 3)
+      const slosh = rise >= 1 ? 0.03 * Math.sin(elapsed / 820) : 0
+      setLevel(START_FILL + eased * (RISE_TO - START_FILL) + slosh)
+      raf = window.requestAnimationFrame(tick)
+    }
+    raf = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(raf)
+  }, [phase])
+
+  const creep = clamp((current - mounted.current) / (DEADLINE - mounted.current)) * (GLYPHS - 1)
+  const filled = level + creep
   const fillFor = (index: number) => clamp(filled - index)
 
   const swap = { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const }
@@ -266,7 +311,7 @@ export function Countdown({
       aria-label={`${months} months, ${days} days, ${hours} hours remaining`}
     >
       <AnimatePresence mode="popLayout" initial={false}>
-        {phase === "word" && (
+        {(phase === "word" || phase === "descend") && (
           <motion.div
             key="word"
             initial={{ y: 0, opacity: 1 }}
