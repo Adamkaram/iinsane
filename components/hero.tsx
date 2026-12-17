@@ -224,17 +224,14 @@ export function Hero() {
       </div>
 
       <style jsx>{`
+        /* no card: the word and the counter sit straight on the hero image */
         .text-container {
-          padding: 2.5rem 2rem;
-          border-radius: 24px;
-          background: rgba(0, 0, 0, 0.4);
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-          border: 1px solid rgba(255, 199, 0, 0.15);
-          box-shadow: 
-            0 8px 32px rgba(0, 0, 0, 0.4),
-            inset 0 1px 0 rgba(255, 255, 255, 0.1),
-            0 0 60px rgba(255, 199, 0, 0.1);
+          padding: 1.5rem 1rem;
+          background: none;
+          border: 0;
+          box-shadow: none;
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
           max-width: 90%;
           margin: 0 auto;
         }

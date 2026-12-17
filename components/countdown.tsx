@@ -342,6 +342,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           letter-spacing: -0.02em;
           line-height: 1.1;
           white-space: nowrap;
+          /* the card is gone, so the text carries its own shadow */
+          text-shadow: 0 2px 26px rgba(0, 0, 0, 0.7), 0 0 10px rgba(0, 0, 0, 0.45);
         }
 
         .cd-scramble {
@@ -394,6 +396,7 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         .cd-glyph-ghost {
           color: transparent;
           -webkit-text-stroke: 1.6px rgba(210, 210, 210, 0.5);
+          text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
         }
 
         /* the counter wheel: a window two glyphs tall, rolling one glyph per tick */
@@ -416,6 +419,7 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           font-weight: 800;
           color: transparent;
           -webkit-text-stroke: 1.6px rgba(210, 210, 210, 0.5);
+          text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
         }
 
         .cd-glyph-ink {
