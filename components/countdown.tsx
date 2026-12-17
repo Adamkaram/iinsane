@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { AnimatePresence, motion } from "framer-motion"
 
 /*
  * Hero line: «stay human» first, then a scramble into the countdown «ii : ii : ii».
@@ -242,8 +243,12 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
   const seconds = Math.floor((remaining / 1000) % 60)
 
   const progress = clamp((current - START) / (DEADLINE - START))
-  const filled = 1 + progress * (GLYPHS - 1)
+  // start a little above zero so the first glyph already shows a water level
+  const START_FILL = 0.35
+  const filled = START_FILL + progress * (GLYPHS - START_FILL)
   const fillFor = (index: number) => clamp(filled - index)
+
+  const swap = { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const }
 
   return (
     <div
@@ -251,16 +256,41 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
       role="timer"
       aria-label={`${months} months, ${days} days, ${hours} hours remaining`}
     >
-      {phase === "word" && (word ?? <h1 className="cd-word">{WORD}</h1>)}
+      <AnimatePresence mode="popLayout" initial={false}>
+        {phase === "word" && (
+          <motion.div
+            key="word"
+            initial={{ y: 0, opacity: 1 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 72, opacity: 0 }}
+            transition={swap}
+          >
+            {word ?? <h1 className="cd-word">{WORD}</h1>}
+          </motion.div>
+        )}
 
-      {phase === "scramble" && (
-        <div className="cd-scramble" style={{ fontFamily: "Ather, serif" }}>
-          {scrambled}
-        </div>
-      )}
+        {phase === "scramble" && (
+          <motion.div
+            key="scramble"
+            className="cd-scramble"
+            style={{ fontFamily: "Ather, serif" }}
+            initial={{ y: -26, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 72, opacity: 0 }}
+            transition={swap}
+          >
+            {scrambled}
+          </motion.div>
+        )}
 
-      {phase === "countdown" && (
-        <div className="cd-letters">
+        {phase === "countdown" && (
+          <motion.div
+            key="countdown"
+            className="cd-letters"
+            initial={{ y: -26, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={swap}
+          >
           {MODE === "digits-then-glyphs" ? (
             <>
               <span>{pad(months)}</span>
@@ -287,8 +317,9 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
               </span>
             </>
           )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* global: the glyph markup lives in a child component, so scoped styles would not reach it */}
       <style jsx global>{`
@@ -314,8 +345,8 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
         }
 
         .cd-scramble {
-          color: #ffd6d2;
-          text-shadow: 0 0 24px rgba(224, 27, 27, 0.5);
+          color: rgba(214, 214, 214, 0.85);
+          text-shadow: none;
         }
 
         .cd-letters {
@@ -372,20 +403,6 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
           display: flex;
           flex-direction: column;
           animation: cd-wheel-roll 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          -webkit-mask-image: linear-gradient(
-            to bottom,
-            transparent 0%,
-            #000 18%,
-            #000 82%,
-            transparent 100%
-          );
-          mask-image: linear-gradient(
-            to bottom,
-            transparent 0%,
-            #000 18%,
-            #000 82%,
-            transparent 100%
-          );
         }
 
         .cd-wheel-cell {

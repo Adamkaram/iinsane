@@ -191,17 +191,7 @@ export function Hero() {
       {/* 4. Text Content ("stay human" -> "stay tuned") */}
       <div className="absolute inset-0 z-10 flex flex-col items-center justify-end pb-16 pointer-events-none">
         {isReady && (
-          <motion.div
-            initial={{ y: "-45vh", scale: 1.5, opacity: 1 }}
-            animate={{
-              y: startVisuals ? 0 : "-45vh",
-              scale: startVisuals ? 1 : 1.5,
-              opacity: 1
-            }}
-            transition={{
-              duration: 2,
-              ease: [0.16, 1, 0.3, 1]
-            }}
+          <div
             className="text-container pointer-events-auto flex flex-col items-center"
             style={{
               filter: "brightness(1.1) contrast(1.1)"
@@ -229,7 +219,7 @@ export function Hero() {
               className="divider"
             />
 
-          </motion.div>
+          </div>
         )}
       </div>
 
