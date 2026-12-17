@@ -224,9 +224,10 @@ export function Hero() {
       </div>
 
       <style jsx>{`
-        /* no card: the word and the counter sit straight on the hero image */
+        /* no card: the word and the counter sit straight on the hero image, at
+           the same place the word has always had */
         .text-container {
-          padding: 1.5rem 1rem;
+          padding: 2.5rem 2rem;
           background: none;
           border: 0;
           box-shadow: none;
