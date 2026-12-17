@@ -9,6 +9,7 @@ import { Countdown } from "./countdown"
 export function Hero() {
   const [hovering, setHovering] = useState(false)
   const [isReady, setIsReady] = useState(false) // New state: Is the user ready/permission granted?
+  const [phase, setPhase] = useState<"word" | "scramble" | "countdown">("word")
   const [startVisuals, setStartVisuals] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
 
@@ -191,13 +192,21 @@ export function Hero() {
       {/* 4. Text Content ("stay human" -> "stay tuned") */}
       <div className="absolute inset-0 z-10 flex flex-col items-center justify-end pb-16 pointer-events-none">
         {isReady && (
-          <div
+          <motion.div
+            initial={false}
+            animate={
+              phase === "word"
+                ? { y: "-45vh", scale: 1.5 }
+                : { y: "0vh", scale: 1 }
+            }
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
             className="text-container pointer-events-auto flex flex-col items-center"
             style={{
               filter: "brightness(1.1) contrast(1.1)"
             }}
           >
             <Countdown
+              onPhase={setPhase}
               word={
                 <motion.h1
                   className={`text-5xl sm:text-6xl md:text-7xl lg:text-8xl text-center ${startVisuals ? 'gradient-text glitch' : ''}`}
@@ -219,7 +228,7 @@ export function Hero() {
               className="divider"
             />
 
-          </div>
+          </motion.div>
         )}
       </div>
 
@@ -229,7 +238,9 @@ export function Hero() {
         .text-container {
           padding: 2.5rem 2rem;
           background: none;
-          border: 0;
+          /* an invisible border keeps the box the exact size it had with the card,
+             so the word lands on the same coordinates it always had */
+          border: 1px solid transparent;
           box-shadow: none;
           backdrop-filter: none;
           -webkit-backdrop-filter: none;

@@ -205,7 +205,13 @@ function Glyph({
   )
 }
 
-export function Countdown({ word }: { word?: React.ReactNode }) {
+export function Countdown({
+  word,
+  onPhase,
+}: {
+  word?: React.ReactNode
+  onPhase?: (phase: "word" | "scramble" | "countdown") => void
+}) {
   const now = useNow(250)
   const [phase, setPhase] = useState<"word" | "scramble" | "countdown">("word")
 
@@ -226,6 +232,10 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
   useAdvanceGesture(() => setPhase((p) => (p === "word" ? "scramble" : p)))
 
   const scrambled = useScramble(COUNTDOWN, phase === "scramble")
+
+  useEffect(() => {
+    onPhase?.(phase)
+  }, [phase, onPhase])
 
   useEffect(() => {
     if (phase !== "scramble") return
@@ -249,7 +259,6 @@ export function Countdown({ word }: { word?: React.ReactNode }) {
   const fillFor = (index: number) => clamp(filled - index)
 
   const swap = { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const }
-
   return (
     <div
       className="cd"
